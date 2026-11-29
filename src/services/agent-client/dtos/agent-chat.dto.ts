@@ -1,4 +1,4 @@
-export type SocialChannel = 'facebook' | 'instagram' | 'zalo';
+export type SocialChannel = 'facebook' | 'instagram' | 'zalo' | 'telegram';
 
 export interface AgentChatInput {
   userId: string;
