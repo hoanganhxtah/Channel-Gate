@@ -38,6 +38,21 @@ export class AgentClientService {
       question: input.question,
     };
 
+    if (this.isTestMode()) {
+      this.logger.log(
+        `[Agent] TEST_MODE enabled, returning canned reply | channel=${request.channel} | ` +
+          `userId=${request.user_id} | threadId=${request.thread_id}`,
+      );
+      return {
+        user_id: request.user_id,
+        channel: request.channel,
+        channel_id: request.channel_id,
+        thread_id: request.thread_id,
+        session_id: request.session_id,
+        answer: `message recieved ${request.question}, please waiting for process !!!🤖🤖🤖`,
+      };
+    }
+
     const startedAt = Date.now();
 
     try {
@@ -84,5 +99,10 @@ export class AgentClientService {
       );
       throw new HttpException(message, HttpStatus.BAD_GATEWAY);
     }
+  }
+
+  /** TEST_MODE=true: skip Agent Service and reply with a fixed message (for testing channels). */
+  private isTestMode(): boolean {
+    return this.configService.get<string>('TEST_MODE', 'false').trim().toLowerCase() === 'true';
   }
 }

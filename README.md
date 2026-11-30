@@ -50,6 +50,17 @@ AGENT_SERVICE_URL=http://localhost:8001
 AGENT_SERVICE_TIMEOUT_MS=60000
 ```
 
+### Test mode
+
+Đặt `TEST_MODE=true` để test riêng Channel Gate mà không cần Agent Service. Mọi
+kênh (Facebook, Instagram, Zalo, Telegram) sẽ trả lời cứng:
+
+```text
+message recieved {text}, please waiting for process !!!🤖🤖🤖
+```
+
+`TEST_MODE=false` (mặc định) thì tin nhắn được đẩy vào Agent Service như bình thường.
+
 `thread_id` được tạo ổn định theo `channel:channel_id:user_id`; `session_id` là
 UUID mới cho mỗi lần Channel Gate gọi Agent Service.
 
