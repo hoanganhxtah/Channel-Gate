@@ -8,7 +8,7 @@ import { traceExecutionTime, getCurrentSpan } from './index';
 export class TracingMiddleware implements NestMiddleware {
   use(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const method = req.method;
-    const url = req.url;
+    const url = (req.url || '').split('?')[0];
     const attributes = {
       'http.method': method,
       'http.url': url,
