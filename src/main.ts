@@ -19,7 +19,10 @@ async function bootstrap() {
     throw new Error(`Failed to initialize OpenTelemetry tracing: ${e}`);
   }
 
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    rawBody: true,
+  });
   const logger = app.get(LoggerService);
   app.useLogger(logger);
   app.enableCors();

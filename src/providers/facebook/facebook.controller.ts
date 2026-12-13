@@ -3,14 +3,22 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Logger,
   Post,
   Query,
+  RawBodyRequest,
+  Req,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Request } from 'express';
 import { FacebookWebhookDto } from '../../dtos/facebook/facebook-webhook.dto';
+import {
+  safeTokenEqual,
+  verifyMetaWebhookSignature,
+} from '../../infrastructure/security/webhook-auth.util';
 import { FacebookService } from './facebook.service';
 
 @Controller('facebook')
@@ -32,18 +40,30 @@ export class FacebookController {
       'FACEBOOK_VERIFY_TOKEN',
     );
 
-    if (mode === 'subscribe' && verifyToken === configuredToken) {
+    if (mode === 'subscribe' && safeTokenEqual(verifyToken, configuredToken)) {
       this.logger.log('[Facebook] Webhook challenge verified successfully');
       return challenge;
     }
 
-    this.logger.warn(`[Facebook] Webhook verification failed (received token: ${verifyToken})`);
+    this.logger.warn('[Facebook] Webhook verification failed');
     throw new ForbiddenException('Invalid Facebook verification request');
   }
 
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
-  async receiveWebhook(@Body() payload: FacebookWebhookDto) {
+  async receiveWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Body() payload: FacebookWebhookDto,
+    @Headers('x-hub-signature-256') signature?: string,
+  ) {
+    verifyMetaWebhookSignature(
+      req.rawBody,
+      signature,
+      this.configService.get<string>('FACEBOOK_APP_SECRET'),
+      'Facebook',
+      this.logger,
+    );
+
     const entriesCount = payload.entry?.length ?? 0;
     this.logger.log(
       `[Facebook] Webhook received | Object: "${payload.object || 'unknown'}" | Entries: ${entriesCount}`,

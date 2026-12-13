@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Headers,
   HttpCode,
   HttpStatus,
@@ -9,8 +8,8 @@ import {
   Post,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { timingSafeEqual } from 'crypto';
 import { TelegramWebhookDto } from '../../dtos/telegram/telegram-webhook.dto';
+import { verifyWebhookSecretToken } from '../../infrastructure/security/webhook-auth.util';
 import { TelegramService } from './telegram.service';
 
 @Controller('telegram')
@@ -49,23 +48,10 @@ export class TelegramController {
 
   /**
    * Telegram echoes the `secret_token` passed to setWebhook in the
-   * X-Telegram-Bot-Api-Secret-Token header. Enforced when TELEGRAM_WEBHOOK_SECRET is set.
+   * X-Telegram-Bot-Api-Secret-Token header. Always enforced (fail-closed).
    */
   private verifySecretToken(receivedToken?: string): void {
     const configuredToken = this.configService.get<string>('TELEGRAM_WEBHOOK_SECRET');
-
-    if (!configuredToken) {
-      this.logger.warn(
-        '[Telegram] TELEGRAM_WEBHOOK_SECRET is not set; accepting webhook without verification',
-      );
-      return;
-    }
-
-    const expected = Buffer.from(configuredToken);
-    const received = Buffer.from(receivedToken ?? '');
-    if (expected.length !== received.length || !timingSafeEqual(expected, received)) {
-      this.logger.warn('[Telegram] Rejected webhook with invalid secret token');
-      throw new ForbiddenException('Invalid Telegram webhook secret token');
-    }
+    verifyWebhookSecretToken(receivedToken, configuredToken, 'Telegram', this.logger);
   }
 }

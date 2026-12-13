@@ -3,14 +3,22 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Logger,
   Post,
   Query,
+  RawBodyRequest,
+  Req,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Request } from 'express';
 import { InstagramWebhookDto } from '../../dtos/instagram/instagram-webhook.dto';
+import {
+  safeTokenEqual,
+  verifyMetaWebhookSignature,
+} from '../../infrastructure/security/webhook-auth.util';
 import { InstagramService } from './instagram.service';
 
 @Controller('instagram')
@@ -32,18 +40,34 @@ export class InstagramController {
       'INSTAGRAM_VERIFY_TOKEN',
     );
 
-    if (mode === 'subscribe' && verifyToken === configuredToken) {
+    if (mode === 'subscribe' && safeTokenEqual(verifyToken, configuredToken)) {
       this.logger.log('[Instagram] Webhook challenge verified successfully');
       return challenge;
     }
 
-    this.logger.warn(`[Instagram] Webhook verification failed (received token: ${verifyToken})`);
+    this.logger.warn('[Instagram] Webhook verification failed');
     throw new ForbiddenException('Invalid Instagram verification request');
   }
 
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
-  async receiveWebhook(@Body() payload: InstagramWebhookDto) {
+  async receiveWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Body() payload: InstagramWebhookDto,
+    @Headers('x-hub-signature-256') signature?: string,
+  ) {
+    const appSecret =
+      this.configService.get<string>('INSTAGRAM_APP_SECRET') ||
+      this.configService.get<string>('FACEBOOK_APP_SECRET');
+
+    verifyMetaWebhookSignature(
+      req.rawBody,
+      signature,
+      appSecret,
+      'Instagram',
+      this.logger,
+    );
+
     const entriesCount = payload.entry?.length ?? 0;
     this.logger.log(
       `[Instagram] Webhook received | Object: "${payload.object || 'unknown'}" | Entries: ${entriesCount}`,

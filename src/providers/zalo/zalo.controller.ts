@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Headers,
   HttpCode,
   HttpStatus,
@@ -10,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ZaloWebhookDto } from '../../dtos/zalo/zalo-webhook.dto';
+import { verifyWebhookSecretToken } from '../../infrastructure/security/webhook-auth.util';
 import { ZaloService } from './zalo.service';
 
 @Controller('zalo')
@@ -32,7 +32,7 @@ export class ZaloController {
     this.logger.log(
       `[Zalo] Webhook received | Event: "${eventName}" | Sender: "${sender}" | MsgId: ${payload.message?.message_id || 'N/A'}`,
     );
-    // this.verifySecretToken(secretToken);
+    this.verifySecretToken(secretToken);
 
     try {
       const messageCount = await this.zaloService.handleWebhook(payload);
@@ -54,13 +54,6 @@ export class ZaloController {
       this.configService.get<string>('ZALO_BOT_SECRET_TOKEN') ??
       this.configService.get<string>('ZALO_WEBHOOK_SECRET');
 
-    if (!configuredToken) {
-      throw new Error('ZALO_BOT_SECRET_TOKEN is not configured');
-    }
-
-    if (receivedToken !== configuredToken) {
-      this.logger.warn('[Zalo] Rejected webhook with invalid secret token');
-      throw new ForbiddenException('Invalid Zalo webhook secret token');
-    }
+    verifyWebhookSecretToken(receivedToken, configuredToken, 'Zalo', this.logger);
   }
 }
